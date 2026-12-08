@@ -1,0 +1,1387 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Cinema Experience | CineSmart</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #08080d;
+            color: white;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+        }
+
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        .hud-top {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .hud-card {
+            background: rgba(15, 15, 23, 0.92);
+            border: 1px solid #343440;
+            padding: 16px 20px;
+            border-radius: 13px;
+            backdrop-filter: blur(12px);
+            pointer-events: auto;
+            box-shadow: 0 10px 35px rgba(0,0,0,0.25);
+        }
+
+        .brand {
+            color: #f5b942;
+            font-size: 19px;
+            font-weight: 800;
+            margin-bottom: 5px;
+        }
+
+        .hud-card h2 {
+            font-size: 16px;
+            color: white;
+        }
+
+        .hud-card p {
+            font-size: 11px;
+            color: #aaaab5;
+            margin-top: 6px;
+            line-height: 1.5;
+        }
+
+        .legend {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 12px;
+        }
+
+        .legend span {
+            font-size: 10px;
+            color: #ddd;
+        }
+
+        .dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 5px;
+        }
+
+        button {
+            padding: 10px 15px;
+            border-radius: 7px;
+            border: none;
+            font-weight: 700;
+            font-size: 12px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.12);
+        }
+
+        .btn-gold {
+            background: #f5b942;
+            color: #111;
+        }
+
+        .btn-dark {
+            background: #252530;
+            color: white;
+            border: 1px solid #444450;
+        }
+
+        .top-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .controls {
+            position: fixed;
+            bottom: 22px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 9px;
+            background: rgba(15, 15, 23, 0.94);
+            border: 1px solid #343440;
+            padding: 12px;
+            border-radius: 13px;
+            z-index: 10;
+            backdrop-filter: blur(12px);
+            width: max-content;
+            max-width: calc(100% - 24px);
+        }
+
+        .seat-info {
+            position: fixed;
+            right: 20px;
+            bottom: 105px;
+            width: 235px;
+            background: rgba(15, 15, 23, 0.95);
+            border: 1px solid #343440;
+            border-radius: 12px;
+            padding: 16px;
+            z-index: 10;
+            display: none;
+            pointer-events: none;
+        }
+
+        .seat-info.show {
+            display: block;
+        }
+
+        .seat-info h3 {
+            color: #f5b942;
+            font-size: 17px;
+            margin-bottom: 8px;
+        }
+
+        .seat-info p {
+            color: #bbb;
+            font-size: 12px;
+            line-height: 1.7;
+        }
+
+        .tooltip {
+            position: fixed;
+            display: none;
+            z-index: 20;
+            pointer-events: none;
+            background: #f5b942;
+            color: #111;
+            padding: 7px 11px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 800;
+        }
+
+        @media(max-width: 650px) {
+            .hud-top {
+                top: 10px;
+                left: 10px;
+                right: 10px;
+            }
+
+            .hud-card {
+                padding: 11px;
+            }
+
+            .hud-card h2 {
+                font-size: 13px;
+            }
+
+            .legend {
+                gap: 7px;
+            }
+
+            .legend span {
+                font-size: 9px;
+            }
+
+            .top-actions button {
+                font-size: 10px;
+                padding: 9px;
+            }
+
+            .seat-info {
+                right: 10px;
+                bottom: 105px;
+                width: 185px;
+            }
+
+            .controls {
+                bottom: 10px;
+                gap: 6px;
+            }
+
+            .controls button {
+                padding: 9px 10px;
+                font-size: 10px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- TOP INFORMATION PANEL -->
+
+    <div class="hud-top">
+
+        <div class="hud-card">
+
+            <div class="brand">CineSmart.</div>
+
+            <h2>3D Cinema Auditorium</h2>
+
+            <p id="seatStatus">
+                Explore the auditorium and click a seat to preview its view.
+            </p>
+
+            <div class="legend">
+
+                <span>
+                    <i class="dot" style="background:#38c98b"></i>
+                    Available
+                </span>
+
+                <span>
+                    <i class="dot" style="background:#f5b942"></i>
+                    Selected
+                </span>
+
+                <span>
+                    <i class="dot" style="background:#9b77dc"></i>
+                    Premium
+                </span>
+
+                <span>
+                    <i class="dot" style="background:#555"></i>
+                    Occupied
+                </span>
+
+            </div>
+
+        </div>
+
+        <div class="hud-card top-actions">
+
+            <button class="btn-dark" onclick="toggleFullscreen()">
+                ⛶ Fullscreen
+            </button>
+
+            <button class="btn-gold"
+                onclick="goBackToSeats()">
+                ← Back to Seats
+            </button>
+
+        </div>
+
+    </div>
+
+
+    <!-- SEAT INFORMATION -->
+
+    <div class="seat-info" id="seatInfo">
+
+        <h3 id="infoTitle">Seat A1</h3>
+
+        <p id="infoCategory">Category: Regular</p>
+
+        <p id="infoStatus">Status: Available</p>
+
+        <p id="infoView">
+            Click the seat to preview your viewing angle.
+        </p>
+
+    </div>
+
+    <div class="tooltip" id="tooltip"></div>
+
+
+    <!-- CAMERA CONTROLS -->
+
+    <div class="controls">
+
+        <button class="btn-dark" onclick="resetCamera()">
+            🎥 Overview
+        </button>
+
+        <button class="btn-dark" onclick="viewFromSelected()">
+            👁️ Selected Seat POV
+        </button>
+
+        <button class="btn-dark" onclick="frontCamera()">
+            🎬 Front View
+        </button>
+
+        <button class="btn-dark" onclick="toggleRotation()">
+            🔄 Auto Rotate
+        </button>
+
+    </div>
+
+
+    <div id="canvas-container"></div>
+
+
+    <!-- THREE.JS LIBRARIES -->
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+
+<script>
+
+// ==========================================
+// 1. LOAD SEAT DATA
+// ==========================================
+
+function loadPreviewData() {
+
+    try {
+
+        const data = JSON.parse(
+            localStorage.getItem("previewSeats") || "{}"
+        );
+
+        return {
+
+            selected: Array.isArray(data.selected)
+                ? data.selected
+                : [],
+
+            occupied: Array.isArray(data.occupied)
+                ? data.occupied
+                : ["A3","A4","B6","B7","C2","C8","E3","E4","F7"]
+
+        };
+
+    } catch (error) {
+
+        console.error("Preview data error:", error);
+
+        return {
+            selected: [],
+            occupied: ["A3","A4","B6","B7","C2","C8","E3","E4","F7"]
+        };
+
+    }
+
+}
+
+
+const previewData = loadPreviewData();
+
+const selectedSet = new Set(previewData.selected);
+
+const occupiedSet = new Set(previewData.occupied);
+
+
+// ==========================================
+// 2. CREATE SCENE
+// ==========================================
+
+const container = document.getElementById("canvas-container");
+
+const scene = new THREE.Scene();
+
+scene.background = new THREE.Color(0x111116);
+
+scene.fog = new THREE.Fog(0x111116, 30, 60);
+
+
+// ==========================================
+// 3. CAMERA
+// ==========================================
+
+const camera = new THREE.PerspectiveCamera(
+    55,
+    window.innerWidth / window.innerHeight,
+    0.1,
+    150
+);
+
+camera.position.set(0, 10, 20);
+
+
+// ==========================================
+// 4. RENDERER
+// ==========================================
+
+const renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    powerPreference: "high-performance"
+});
+
+renderer.setSize(
+    window.innerWidth,
+    window.innerHeight
+);
+
+renderer.setPixelRatio(
+    Math.min(window.devicePixelRatio, 2)
+);
+
+renderer.shadowMap.enabled = true;
+
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+renderer.outputEncoding = THREE.sRGBEncoding;
+
+container.appendChild(renderer.domElement);
+
+
+// ==========================================
+// 5. ORBIT CONTROLS
+// ==========================================
+
+const controls = new THREE.OrbitControls(
+    camera,
+    renderer.domElement
+);
+
+controls.enableDamping = true;
+
+controls.dampingFactor = 0.06;
+
+controls.minDistance = 4;
+
+controls.maxDistance = 32;
+
+controls.maxPolarAngle = Math.PI / 2.05;
+
+controls.target.set(0, 2.5, -2);
+
+
+// ==========================================
+// 6. LIGHTING
+// ==========================================
+
+const ambient = new THREE.AmbientLight(
+    0xffffff,
+    0.75
+);
+
+scene.add(ambient);
+
+
+const mainLight = new THREE.DirectionalLight(
+    0xffffff,
+    0.9
+);
+
+mainLight.position.set(0, 15, 5);
+
+mainLight.castShadow = true;
+
+mainLight.shadow.mapSize.width = 1024;
+
+mainLight.shadow.mapSize.height = 1024;
+
+scene.add(mainLight);
+
+
+const screenLight = new THREE.PointLight(
+    0xf5b942,
+    1.5,
+    25
+);
+
+screenLight.position.set(0, 5, -8);
+
+scene.add(screenLight);
+
+
+// ==========================================
+// 7. MATERIALS
+// ==========================================
+
+const floorMaterial = new THREE.MeshStandardMaterial({
+    color: 0x171720,
+    roughness: 0.85
+});
+
+const goldMaterial = new THREE.MeshStandardMaterial({
+    color: 0xf5b942,
+    metalness: 0.5,
+    roughness: 0.4
+});
+
+
+// ==========================================
+// 8. OPEN AUDITORIUM FLOOR
+// ==========================================
+
+const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(30, 32),
+    floorMaterial
+);
+
+floor.rotation.x = -Math.PI / 2;
+
+floor.position.y = -0.15;
+
+floor.receiveShadow = true;
+
+scene.add(floor);
+
+
+// ==========================================
+// 9. CURVED CINEMA SCREEN
+// ==========================================
+
+function createCurvedScreen() {
+
+    const vertices = [];
+
+    const indices = [];
+
+    const segments = 50;
+
+    const width = 16;
+
+    const height = 7;
+
+    for (let i = 0; i <= segments; i++) {
+
+        const x = (i / segments - 0.5) * width;
+
+        const curve = 0.7 * (x * x) / 64;
+
+        vertices.push(
+            x, 0, -curve,
+            x, height, -curve
+        );
+
+    }
+
+    for (let i = 0; i < segments; i++) {
+
+        const a = i * 2;
+
+        indices.push(
+            a, a + 1, a + 2,
+            a + 1, a + 3, a + 2
+        );
+
+    }
+
+    const geometry = new THREE.BufferGeometry();
+
+    geometry.setAttribute(
+        "position",
+        new THREE.Float32BufferAttribute(vertices, 3)
+    );
+
+    geometry.setIndex(indices);
+
+    geometry.computeVertexNormals();
+
+    const material = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        side: THREE.DoubleSide
+    });
+
+    const screen = new THREE.Mesh(
+        geometry,
+        material
+    );
+
+    screen.position.set(0, 2.2, -10);
+
+    scene.add(screen);
+
+    return screen;
+
+}
+
+
+createCurvedScreen();
+
+
+// ==========================================
+// 10. THIN SCREEN BORDER
+// ==========================================
+
+const borderMaterial = new THREE.MeshBasicMaterial({
+    color: 0xf5b942
+});
+
+
+function addScreenBorder(width, height, depth, x, y, z) {
+
+    const border = new THREE.Mesh(
+        new THREE.BoxGeometry(width, height, depth),
+        borderMaterial
+    );
+
+    border.position.set(x, y, z);
+
+    scene.add(border);
+
+}
+
+
+// Top border
+addScreenBorder(
+    16.4, 0.12, 0.12,
+    0, 9.25, -10
+);
+
+
+// Bottom border
+addScreenBorder(
+    16.4, 0.12, 0.12,
+    0, 2.15, -10
+);
+
+
+// Left border
+addScreenBorder(
+    0.12, 7.2, 0.12,
+    -8.15, 5.7, -10
+);
+
+
+// Right border
+addScreenBorder(
+    0.12, 7.2, 0.12,
+    8.15, 5.7, -10
+);
+
+
+// ==========================================
+// 11. STAGE
+// ==========================================
+
+const stage = new THREE.Mesh(
+    new THREE.BoxGeometry(17, 0.18, 0.7),
+    new THREE.MeshStandardMaterial({
+        color: 0x29232a
+    })
+);
+
+stage.position.set(0, 0.05, -9.2);
+
+scene.add(stage);
+
+
+// ==========================================
+// 12. AISLE LIGHTS
+// ==========================================
+
+function createAisleLights(x) {
+
+    for (let i = 0; i < 6; i++) {
+
+        const light = new THREE.Mesh(
+            new THREE.SphereGeometry(0.07, 12, 12),
+            new THREE.MeshBasicMaterial({
+                color: 0xf5b942
+            })
+        );
+
+        light.position.set(
+            x,
+            0.25,
+            -3 + i * 2
+        );
+
+        scene.add(light);
+
+    }
+
+}
+
+createAisleLights(-9.5);
+
+createAisleLights(9.5);
+
+
+// ==========================================
+// 13. SEAT MATERIALS
+// ==========================================
+
+const seatMaterials = {
+
+    available: new THREE.MeshStandardMaterial({
+        color: 0x38c98b,
+        roughness: 0.65
+    }),
+
+    selected: new THREE.MeshStandardMaterial({
+        color: 0xf5b942,
+        emissive: 0x573900,
+        roughness: 0.5
+    }),
+
+    premium: new THREE.MeshStandardMaterial({
+        color: 0x9b77dc,
+        roughness: 0.5
+    }),
+
+    occupied: new THREE.MeshStandardMaterial({
+        color: 0x555560,
+        roughness: 0.9
+    })
+
+};
+
+
+// ==========================================
+// 14. CREATE CINEMA SEATS
+// ==========================================
+
+const rows = ["A", "B", "C", "D", "E", "F"];
+
+const seatGroups = [];
+
+const clickableObjects = [];
+
+
+function createSeat(rowLabel, seatNumber, x, y, z) {
+
+    const seatId = rowLabel + seatNumber;
+
+    const isPremium =
+        rowLabel === "E" || rowLabel === "F";
+
+    let status = "available";
+
+    if (occupiedSet.has(seatId)) {
+        status = "occupied";
+    }
+
+    if (isPremium && status === "available") {
+        status = "premium";
+    }
+
+    if (selectedSet.has(seatId)) {
+        status = "selected";
+    }
+
+
+    const group = new THREE.Group();
+
+    const material = seatMaterials[status];
+
+
+    // Seat cushion
+
+    const cushion = new THREE.Mesh(
+        new THREE.BoxGeometry(0.82, 0.3, 0.82),
+        material
+    );
+
+    cushion.position.y = 0.45;
+
+    group.add(cushion);
+
+
+    // Backrest
+    // Seats face the screen at negative Z.
+    // Therefore the backrest belongs behind the seat at positive Z.
+
+    const backrest = new THREE.Mesh(
+        new THREE.BoxGeometry(0.82, 0.85, 0.2),
+        material
+    );
+
+    backrest.position.set(0, 0.95, 0.3);
+
+    group.add(backrest);
+
+
+    // Armrests
+
+    const armMaterial = new THREE.MeshStandardMaterial({
+        color: 0x24242d,
+        roughness: 0.4
+    });
+
+    [-0.48, 0.48].forEach(offset => {
+
+        const arm = new THREE.Mesh(
+            new THREE.BoxGeometry(0.13, 0.35, 0.85),
+            armMaterial
+        );
+
+        arm.position.set(
+            offset,
+            0.63,
+            0
+        );
+
+        group.add(arm);
+
+    });
+
+
+    // Seat base
+
+    const base = new THREE.Mesh(
+        new THREE.BoxGeometry(0.55, 0.18, 0.55),
+        armMaterial
+    );
+
+    base.position.set(0, 0.15, 0);
+
+    group.add(base);
+
+
+    // Cup holder
+
+    const cupHolder = new THREE.Mesh(
+        new THREE.CylinderGeometry(
+            0.09,
+            0.09,
+            0.08,
+            16
+        ),
+        new THREE.MeshStandardMaterial({
+            color: 0x777780,
+            metalness: 0.7
+        })
+    );
+
+    cupHolder.rotation.x = Math.PI / 2;
+
+    cupHolder.position.set(
+        -0.48,
+        0.73,
+        -0.1
+    );
+
+    group.add(cupHolder);
+
+
+    // Position
+
+    group.position.set(x, y, z);
+
+
+    // Seat information
+
+    group.userData = {
+        seatId: seatId,
+        status: status,
+        category: isPremium ? "Premium" : "Regular",
+        x: x,
+        y: y,
+        z: z
+    };
+
+
+    // Register all seat components for clicking
+
+    group.traverse(object => {
+
+        if (object.isMesh) {
+
+            object.userData.seatGroup = group;
+
+            object.castShadow = true;
+
+            object.receiveShadow = true;
+
+            clickableObjects.push(object);
+
+        }
+
+    });
+
+
+    scene.add(group);
+
+    seatGroups.push(group);
+
+}
+
+
+// ==========================================
+// 15. GENERATE SEATING ROWS
+// ==========================================
+
+rows.forEach((rowLabel, rowIndex) => {
+
+    const z = -4 + rowIndex * 2;
+
+    const elevation = rowIndex * 0.35;
+
+
+    // Raised platform
+
+    const platform = new THREE.Mesh(
+        new THREE.BoxGeometry(19, 0.35, 1.8),
+        new THREE.MeshStandardMaterial({
+            color: 0x262630
+        })
+    );
+
+    platform.position.set(
+        0,
+        elevation - 0.18,
+        z
+    );
+
+    platform.receiveShadow = true;
+
+    scene.add(platform);
+
+
+    // Ten seats per row
+
+    for (let s = 1; s <= 10; s++) {
+
+        const aisleOffset = s > 5 ? 0.75 : -0.75;
+
+        const x = (s - 5.5) * 1.55 + aisleOffset;
+
+        createSeat(
+            rowLabel,
+            s,
+            x,
+            elevation,
+            z
+        );
+
+    }
+
+});
+
+
+// ==========================================
+// 16. ROW LABELS
+// ==========================================
+
+function createRowLabel(text, x, z) {
+
+    const canvas = document.createElement("canvas");
+
+    canvas.width = 256;
+
+    canvas.height = 128;
+
+    const ctx = canvas.getContext("2d");
+
+    ctx.fillStyle = "#f5b942";
+
+    ctx.font = "bold 70px Arial";
+
+    ctx.textAlign = "center";
+
+    ctx.textBaseline = "middle";
+
+    ctx.fillText(text, 128, 64);
+
+    const texture = new THREE.CanvasTexture(canvas);
+
+    const material = new THREE.MeshBasicMaterial({
+        map: texture,
+        transparent: true,
+        side: THREE.DoubleSide
+    });
+
+    const label = new THREE.Mesh(
+        new THREE.PlaneGeometry(1, 0.5),
+        material
+    );
+
+    label.position.set(x, 1.1, z);
+
+    scene.add(label);
+
+}
+
+
+rows.forEach((row, index) => {
+
+    createRowLabel(
+        row,
+        -10,
+        -4 + index * 2
+    );
+
+});
+
+
+// ==========================================
+// 17. SEAT INTERACTION
+// ==========================================
+
+const raycaster = new THREE.Raycaster();
+
+const mouse = new THREE.Vector2();
+
+const tooltip = document.getElementById("tooltip");
+
+const seatInfo = document.getElementById("seatInfo");
+
+let activeSeat = null;
+
+
+function getSeatFromEvent(event) {
+
+    const rect = renderer.domElement.getBoundingClientRect();
+
+    mouse.x =
+        ((event.clientX - rect.left) / rect.width) * 2 - 1;
+
+    mouse.y =
+        -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+    raycaster.setFromCamera(mouse, camera);
+
+    const hits = raycaster.intersectObjects(
+        clickableObjects,
+        false
+    );
+
+    if (hits.length === 0) {
+        return null;
+    }
+
+    return hits[0].object.userData.seatGroup;
+
+}
+
+
+function updateSeatInformation(group) {
+
+    const data = group.userData;
+
+    document.getElementById("infoTitle").textContent =
+        "Seat " + data.seatId;
+
+    document.getElementById("infoCategory").textContent =
+        "Category: " + data.category;
+
+    const statusText = {
+        available: "Available",
+        selected: "Selected",
+        occupied: "Occupied",
+        premium: "Premium Available"
+    };
+
+    document.getElementById("infoStatus").textContent =
+        "Status: " + statusText[data.status];
+
+    document.getElementById("infoView").textContent =
+        "Click the seat to preview your viewing angle.";
+
+    seatInfo.classList.add("show");
+
+}
+
+
+// Hover
+
+renderer.domElement.addEventListener(
+    "pointermove",
+    event => {
+
+        const group = getSeatFromEvent(event);
+
+        if (group) {
+
+            tooltip.style.display = "block";
+
+            tooltip.textContent =
+                "Seat " + group.userData.seatId;
+
+            tooltip.style.left =
+                event.clientX + 12 + "px";
+
+            tooltip.style.top =
+                event.clientY + 12 + "px";
+
+            renderer.domElement.style.cursor = "pointer";
+
+            updateSeatInformation(group);
+
+        } else {
+
+            tooltip.style.display = "none";
+
+            renderer.domElement.style.cursor = "grab";
+
+        }
+
+    }
+);
+
+
+// Click
+
+renderer.domElement.addEventListener(
+    "click",
+    event => {
+
+        const group = getSeatFromEvent(event);
+
+        if (!group) return;
+
+        const data = group.userData;
+
+        if (data.status === "occupied") {
+
+            alert(
+                "Seat " + data.seatId + " is already occupied."
+            );
+
+            return;
+
+        }
+
+        activeSeat = group;
+
+        viewFromSeat(group);
+
+        document.getElementById("seatStatus").textContent =
+            "Previewing your view from seat " + data.seatId;
+
+        updateSeatInformation(group);
+
+    }
+);
+
+
+// ==========================================
+// 18. CAMERA MOVEMENT
+// ==========================================
+
+function moveCamera(position, target) {
+
+    camera.position.set(
+        position.x,
+        position.y,
+        position.z
+    );
+
+    controls.target.set(
+        target.x,
+        target.y,
+        target.z
+    );
+
+    controls.update();
+
+}
+
+
+// Overview
+
+function resetCamera() {
+
+    moveCamera(
+        {
+            x: 0,
+            y: 10,
+            z: 20
+        },
+        {
+            x: 0,
+            y: 2.5,
+            z: -2
+        }
+    );
+
+    document.getElementById("seatStatus").textContent =
+        "Auditorium overview";
+
+    activeSeat = null;
+
+}
+
+
+// Front view
+
+function frontCamera() {
+
+    moveCamera(
+        {
+            x: 0,
+            y: 5,
+            z: 12
+        },
+        {
+            x: 0,
+            y: 4.5,
+            z: -10
+        }
+    );
+
+    document.getElementById("seatStatus").textContent =
+        "Front auditorium view";
+
+}
+
+
+// Selected seat POV
+
+function viewFromSeat(group) {
+
+    const data = group.userData;
+
+    moveCamera(
+        {
+            x: data.x,
+            y: data.y + 1.7,
+            z: data.z + 0.65
+        },
+        {
+            x: data.x * 0.15,
+            y: 4.8,
+            z: -10
+        }
+    );
+
+}
+
+
+// View first selected seat
+
+function viewFromSelected() {
+
+    const firstSelected = seatGroups.find(
+        group => selectedSet.has(group.userData.seatId)
+    );
+
+    if (!firstSelected) {
+
+        alert(
+            "No selected seat found. Select seats on the seat map first."
+        );
+
+        return;
+
+    }
+
+    activeSeat = firstSelected;
+
+    viewFromSeat(firstSelected);
+
+    document.getElementById("seatStatus").textContent =
+        "Your selected seat: " + firstSelected.userData.seatId;
+
+    updateSeatInformation(firstSelected);
+
+}
+
+
+// ==========================================
+// 19. AUTO ROTATION
+// ==========================================
+
+let autoRotate = false;
+
+function toggleRotation() {
+
+    autoRotate = !autoRotate;
+
+    controls.autoRotate = autoRotate;
+
+    controls.autoRotateSpeed = 1.2;
+
+    document.getElementById("seatStatus").textContent =
+        autoRotate
+        ? "Automatic auditorium rotation enabled"
+        : "Automatic auditorium rotation disabled";
+
+}
+
+
+// ==========================================
+// 20. FULLSCREEN
+// ==========================================
+
+function goBackToSeats() {
+    const params = new URLSearchParams(window.location.search);
+    let showId = params.get("showId");
+    if (!showId) {
+        try {
+            showId = JSON.parse(localStorage.getItem("bookingDetails") || "{}").showId;
+        } catch {}
+    }
+    window.location.href = showId ? `seat-selection.html?showId=${encodeURIComponent(showId)}` : "seat-selection.html";
+}
+
+function toggleFullscreen() {
+
+    if (!document.fullscreenElement) {
+
+        document.documentElement.requestFullscreen?.();
+
+    } else {
+
+        document.exitFullscreen?.();
+
+    }
+
+}
+
+
+// ==========================================
+// 21. WINDOW RESIZE
+// ==========================================
+
+window.addEventListener("resize", () => {
+
+    camera.aspect =
+        window.innerWidth / window.innerHeight;
+
+    camera.updateProjectionMatrix();
+
+    renderer.setSize(
+        window.innerWidth,
+        window.innerHeight
+    );
+
+    renderer.setPixelRatio(
+        Math.min(window.devicePixelRatio, 2)
+    );
+
+});
+
+
+// ==========================================
+// 22. ANIMATION
+// ==========================================
+
+function animate() {
+
+    requestAnimationFrame(animate);
+
+    controls.update();
+
+    renderer.render(scene, camera);
+
+}
+
+animate();
+
+
+// INITIAL CAMERA
+
+resetCamera();
+
+</script>
+
+</body>
+</html>
